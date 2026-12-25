@@ -60,10 +60,39 @@ function renderStatus() {
 renderStatus();
 setInterval(renderStatus, 60000);
 
+// Google Ads: cookie banner and call / WhatsApp conversions. Active only when build.js put
+// the tag on the page (SITE.ads.id); the consent default ("denied") is set in <head>.
+const ADS = JSON.parse(document.documentElement.dataset.ads || "null");
+const trackConversion = kind => {
+  if (ADS && ADS[kind] && typeof gtag === "function") gtag("event", "conversion", { send_to: `${ADS.id}/${ADS[kind]}` });
+};
+if (ADS) {
+  const box = document.getElementById("consent");
+  let saved = null;
+  try { saved = localStorage.getItem("sl-consent"); } catch (e) {}
+  if (box && !saved) box.hidden = false;
+  document.addEventListener("click", e => {
+    const choice = e.target.closest("[data-consent]");
+    if (choice) {
+      const v = choice.dataset.consent;
+      try { localStorage.setItem("sl-consent", v); } catch (err) {}
+      if (typeof gtag === "function") gtag("consent", "update", { ad_storage: v, ad_user_data: v, ad_personalization: v, analytics_storage: v });
+      box.hidden = true;
+      return;
+    }
+    if (e.target.closest("[data-cookie-settings]")) { e.preventDefault(); if (box) box.hidden = false; return; }
+    const a = e.target.closest("a[href]");
+    if (!a) return;
+    if (a.href.startsWith("tel:")) trackConversion("call");
+    else if (/^https:\/\/wa\.me\//.test(a.href)) trackConversion("whatsapp");
+  });
+}
+
 // Lead form → prefilled WhatsApp message (no backend needed)
 const form = document.getElementById("leadForm");
 if (form) form.addEventListener("submit", e => {
   e.preventDefault();
+  trackConversion("whatsapp");
   const f = Object.fromEntries(new FormData(form));
   for (const k of ["car", "msg"]) f[k] = f[k] || "-";
   window.open(`https://wa.me/${PHONE_WA}?text=` + encodeURIComponent(T.wa(f)), "_blank", "noopener");
