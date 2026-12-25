@@ -63,6 +63,14 @@ setInterval(renderStatus, 60000);
 // Google Ads: cookie banner and call / WhatsApp conversions. Active only when build.js put
 // the tag on the page (SITE.ads.id); the consent default ("denied") is set in <head>.
 const ADS = JSON.parse(document.documentElement.dataset.ads || "null");
+// GoatCounter event (cookie-free stats): "klik-telefon", "klik-whatsapp", "formularz"
+const gcEvent = name => { if (window.goatcounter && goatcounter.count) goatcounter.count({ path: name, title: name, event: true }); };
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[href]");
+  if (!a) return;
+  if (a.href.startsWith("tel:")) gcEvent("klik-telefon");
+  else if (/^https:\/\/wa\.me\//.test(a.href)) gcEvent("klik-whatsapp");
+});
 const trackConversion = kind => {
   if (ADS && ADS[kind] && typeof gtag === "function") gtag("event", "conversion", { send_to: `${ADS.id}/${ADS[kind]}` });
 };
@@ -93,6 +101,7 @@ const form = document.getElementById("leadForm");
 if (form) form.addEventListener("submit", e => {
   e.preventDefault();
   trackConversion("whatsapp");
+  gcEvent("formularz");
   const f = Object.fromEntries(new FormData(form));
   for (const k of ["car", "msg"]) f[k] = f[k] || "-";
   window.open(`https://wa.me/${PHONE_WA}?text=` + encodeURIComponent(T.wa(f)), "_blank", "noopener");
